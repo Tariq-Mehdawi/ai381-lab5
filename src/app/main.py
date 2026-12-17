@@ -1,4 +1,4 @@
-"""Churn prediction service.
+"""Churn prediction service (GitOps demo).
 
     uvicorn src.app.main:app --port 8000
 
