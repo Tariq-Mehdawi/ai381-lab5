@@ -9,6 +9,7 @@ artifacts/*
 reports/*
 !reports/drift_report.html
 !reports/drift_summary.json
+!reports/DRIFT.md
 mlflow.db
 mlruns/
 mlartifacts/
