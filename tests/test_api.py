@@ -47,3 +47,19 @@ def test_metrics_endpoint_exposes_prometheus_metrics(client, customer):
     text = client.get("/metrics").text
     assert "http_requests_total" in text
     assert "churn_prediction_probability_bucket" in text
+
+
+def test_build_info_metric_names_the_running_version(client):
+    """The dashboard reads this series to show which build is answering during a rollout."""
+    assert 'churn_app_info{fault_injection_rate="0"' in client.get("/metrics").text
+
+
+def test_fault_injection_is_off_unless_the_manifest_asks(client):
+    assert client.get("/health").json()["fault_injection_rate"] == 0.0
+
+
+def test_injected_faults_return_500_and_are_counted(client, customer, app_module, monkeypatch):
+    """The drill in RUNBOOK.md relies on this: a bad release burns the availability SLO."""
+    monkeypatch.setattr(app_module, "FAULT_INJECTION_RATE", 1.0)
+    assert client.post("/predict", json=customer).status_code == 500
+    assert 'http_requests_total{path="/predict",status="500"}' in client.get("/metrics").text

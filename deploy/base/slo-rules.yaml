@@ -1,0 +1,79 @@
+# deploy/base/slo-rules.yaml
+#
+# One SLO, written as Prometheus rules. The prose version, with the reasoning behind every
+# number, is in SLO.md at the root of the repository.
+#
+#   SLO: 99% of /predict calls succeed, measured over a rolling 1 hour.
+#        p95 latency of /predict stays under 300 ms.
+#
+# Argo CD applies this file with the rest of deploy/base, so the SLO is reviewed and versioned
+# like any other change to the service. kube-prometheus-stack is installed with
+# ruleSelectorNilUsesHelmValues: false, so Prometheus picks up a PrometheusRule in any namespace.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: churn-api-slo
+  labels:
+    release: monitoring
+    app: churn-api
+spec:
+  groups:
+    - name: churn-api-slo
+      interval: 15s
+      rules:
+        # --- recording rules: compute the SLIs once, so the dashboard and the alerts agree -----
+        - record: churn:availability:ratio5m
+          expr: |
+            sum(rate(http_requests_total{path="/predict",status!~"5.."}[5m]))
+            / sum(rate(http_requests_total{path="/predict"}[5m]))
+
+        - record: churn:availability:ratio1h
+          expr: |
+            sum(rate(http_requests_total{path="/predict",status!~"5.."}[1h]))
+            / sum(rate(http_requests_total{path="/predict"}[1h]))
+
+        # How much of the 1% failure budget is still unspent. 1 = untouched, 0 = gone, below 0 =
+        # the SLO is already missed for this window.
+        - record: churn:error_budget:remaining_ratio1h
+          expr: |
+            1 - ((1 - churn:availability:ratio1h) / (1 - 0.99))
+
+        - record: churn:latency_p95:5m
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{path="/predict"}[5m])))
+
+        # --- alerts: one per failure mode, each with the action in the annotation --------------
+        - alert: ChurnApiErrorBudgetBurn
+          # 2% of calls failing is twice the budget: at that rate the whole hour's budget is gone
+          # in 30 minutes. `for: 2m` keeps a single unlucky scrape from paging anyone.
+          expr: churn:availability:ratio5m < 0.98
+          for: 2m
+          labels: {severity: page, service: churn-api, slo: availability}
+          annotations:
+            summary: "churn-api is burning its error budget ({{ $value | humanizePercentage }} of calls succeeding)"
+            description: >-
+              More than 2% of /predict calls are failing, so the 99% availability SLO will be missed
+              within the hour if this continues.
+            runbook_url: "https://github.com/Tariq-Mehdawi/ai381-lab5/blob/main/RUNBOOK.md#1-availability-slo-is-burning"
+
+        - alert: ChurnApiLatencySLOBreach
+          expr: churn:latency_p95:5m > 0.3
+          for: 5m
+          labels: {severity: ticket, service: churn-api, slo: latency}
+          annotations:
+            summary: "p95 latency of /predict is {{ $value | humanizeDuration }}, over the 300 ms SLO"
+            description: >-
+              Slow but not failing. Usually the HPA has not caught up with a traffic step, or it is
+              already at maxReplicas and the ceiling is too low.
+            runbook_url: "https://github.com/Tariq-Mehdawi/ai381-lab5/blob/main/RUNBOOK.md#2-latency-slo-is-breached"
+
+        - alert: ChurnApiNoTraffic
+          # The quiet failure the ratio alerts cannot see: if nothing reaches the service at all,
+          # both ratios go to NaN and every other alert stays silent.
+          expr: absent(up{job="churn-api"} == 1)
+          for: 5m
+          labels: {severity: page, service: churn-api}
+          annotations:
+            summary: "No churn-api pod is being scraped"
+            description: "Every replica is gone or unreachable. Check the rollout and the Gateway."
+            runbook_url: "https://github.com/Tariq-Mehdawi/ai381-lab5/blob/main/RUNBOOK.md#3-no-pod-is-answering"

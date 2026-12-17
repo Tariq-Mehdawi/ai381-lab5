@@ -1,28 +1,113 @@
-# AI381 Lab 5 starter · a working Lab 3 service
+# Churn API on Kubernetes — AI381 Lab 5
 
-Need an Azure account, or trouble creating one? See the page "Getting Azure access for the labs" on e-learning.
+A churn-prediction service that is **delivered by Git, scaled by load, and watched by its own SLO**.
+Nobody runs `kubectl apply` to release it: a commit on `main` is the only way the running service
+changes, and a `git revert` is the only way it changes back.
 
-Dr. Tariq Al-Omari · AI381 Machine Learning Operations · JUST · Fall 2026/27
+**Student:** Tariq Mehdawi · AI381 Machine Learning Operations · JUST · Fall 2026/27
+**Built on:** the Lab 5 starter (Lab 3 service, MLflow tracking and promotion gate), as the lab allows.
 
-Use this only if your own Lab 3 repository is not working. It contains a complete Lab 3 solution for the
-churn model: the tested FastAPI service and container from Lab 2, MLflow tracking with three candidates
-(`src/train/experiment.py`), the promotion gate (`src/train/promote.py`), Docker Compose with MLflow, and the
-training workflow that deploys to Azure Container Apps with OIDC. The full Lab 5 instructions, checkpoints
-and rubric are on e-learning. If you use this starter, say so in your video.
+---
 
-## Run it
+## What is running
+
+```mermaid
+flowchart LR
+    dev["commit on main"] --> ci["GitHub Actions · ci<br/>lint, train, test, build,<br/>smoke test, Trivy scan"]
+    ci --> ghcr[("GHCR<br/>image tagged with the commit")]
+    ci --> bump["GitHub Actions · gitops-bump<br/>writes newTag into<br/>deploy/base/kustomization.yaml"]
+    bump --> git[("the deploy/ folder<br/>= desired state")]
+    git --> argo["Argo CD<br/>sync + self-heal"]
+
+    subgraph mk["minikube"]
+      argo --> dep["Deployment churn-api<br/>2–6 pods, non-root, probes"]
+      hpa["HPA<br/>CPU 60%"] --> dep
+      gw["Gateway + HTTPRoute<br/>(Envoy Gateway)"] --> svc["Service"] --> dep
+      dep -. "/metrics" .-> prom["Prometheus<br/>+ SLO rules"]
+      prom --> graf["Grafana dashboard"]
+      prom --> am["Alertmanager"]
+      prom --> hpa
+    end
+
+    ghcr -. "image pull" .-> dep
+```
+
+Two things are worth saying out loud about this picture:
+
+* **The arrow from CI goes to Git, not to the cluster.** CI has no cluster credentials at all. It
+  builds an image and writes one line into `deploy/base/kustomization.yaml`. Argo CD, which lives
+  *inside* the cluster, pulls that change. A leaked CI token cannot touch the cluster.
+* **`deploy/` is the whole truth.** The service, its autoscaler, its route, its alerts and even its
+  Grafana dashboard are files in that folder. `kubectl get` should never tell you anything that
+  `git show` would not.
+
+## The repository
+
+| Path | What it is |
+|---|---|
+| `deploy/base/` | **Everything Argo CD syncs.** Deployment, Service, HPA, Gateway + HTTPRoute, ServiceMonitor, PrometheusRule (the SLO), the Grafana dashboard JSON, and the image tag CI writes. |
+| `deploy/argocd/application.yaml` | The Argo CD `Application` — the one manual `kubectl apply` this service ever gets. |
+| `deploy/platform/gatewayclass.yaml` | Cluster-level: the `GatewayClass` and the minikube tweak that gives the Gateway an address without a cloud load balancer. |
+| `deploy/base/dashboard.json` | **Dashboard JSON deliverable.** Shipped as a ConfigMap, so Grafana follows Git. |
+| `deploy/base/slo-rules.yaml` | **SLO deliverable** as Prometheus rules. The prose version is [SLO.md](SLO.md). |
+| `monitoring/values.yaml` | Helm values for kube-prometheus-stack, sized for a laptop. |
+| `loadtest/` | The k6 script and the Job that runs it inside the cluster. |
+| `drift/`, `reports/` | The Evidently drift job and its report — see [reports/DRIFT.md](reports/DRIFT.md). |
+| `src/`, `tests/` | The FastAPI service, the model training and the tests (12, all green in CI). |
+| `scripts/` | `cluster-up.sh`, `port-forward.sh`, `loadtest.sh`. |
+| [`SLO.md`](SLO.md) · [`RUNBOOK.md`](RUNBOOK.md) · [`COST.md`](COST.md) · [`REFLECTION.md`](REFLECTION.md) | The written deliverables. |
+
+## Build it from nothing
+
+```bash
+./scripts/cluster-up.sh      # minikube + metrics-server, Gateway API, Envoy Gateway,
+                             # kube-prometheus-stack, Argo CD, then hands deploy/ to Argo CD
+./scripts/port-forward.sh    # Argo CD :8080, Grafana :3000, Prometheus :9090,
+                             # Alertmanager :9093, the API through the Gateway :8000
+```
+
+Then:
+
+```bash
+curl -s localhost:8000/health | jq
+curl -s -X POST localhost:8000/predict -H 'content-type: application/json' -d @sample_request.json
+```
+
+`/health` answers with the model version, which is the **7-character commit SHA that built it** — so
+you can always tell which commit is serving a given answer.
+
+## Release a change
+
+```bash
+git commit -am "something" && git push        # that is the whole deployment procedure
+```
+
+`ci` lints, trains (with the AUC gate), tests, builds, smoke-tests the container, scans it with
+Trivy and pushes it to GHCR as `ghcr.io/tariq-mehdawi/ai381-lab5:<sha>`. `gitops-bump` then writes
+that tag into `deploy/base/kustomization.yaml` as a commit of its own — so the repository's history
+*is* the deployment history. Argo CD notices within about three minutes, or immediately if you press
+**Refresh**, and rolls the new pods out with `maxUnavailable: 0`.
+
+Rolling back is `git revert <the deploy commit>`. See [RUNBOOK.md](RUNBOOK.md).
+
+## Prove it works
+
+```bash
+./scripts/loadtest.sh --watch   # k6 through the Gateway; the HPA goes 2 -> 6 and back
+```
+
+Watch it on the dashboard **Churn API · Lab 5** in Grafana, or in the terminal:
+
+```bash
+kubectl get hpa churn-api -n churn -w
+kubectl get application churn-api -n argocd -w
+```
+
+## Local development
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt -r requirements-mlops.txt
-python -m src.train.train && pytest -q
-docker build -t churn-api:local .
+python -m src.train.train && pytest -q      # 12 tests
+python -m drift.drift_report                # writes reports/drift_report.html
 ```
-For Lab 5 you need the image in GHCR: push to `main` once and let the `ci` workflow publish it, then make
-the package public (GitHub → Packages → Package settings → Change visibility).
-
-## What Lab 5 adds (your work)
-- minikube with metrics-server; a `deploy/` folder: Deployment with probes, requests and limits, Service, HPA,
-  Gateway API `HTTPRoute`, a restricted non-root security context
-- Argo CD syncing `deploy/`; CI updates the image tag by commit; a bad rollout and a rollback
-- `/metrics`, Prometheus and Grafana (install settings for minikube are in `monitoring/values.yaml`) with four panels, one SLO with an alert, a k6 or Locust load test
-- An Evidently drift report and `COST.md` for the same setup on AKS

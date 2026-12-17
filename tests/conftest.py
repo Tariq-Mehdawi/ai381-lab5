@@ -31,3 +31,11 @@ def customer():
         "internet_service": "fiber",
         "support_calls": 3,
     }
+
+
+@pytest.fixture(scope="session")
+def app_module(client):
+    """The imported service module, so a test can reach the knobs the manifests set."""
+    import src.app.main as main
+
+    return main

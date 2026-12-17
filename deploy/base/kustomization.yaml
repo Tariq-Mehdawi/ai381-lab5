@@ -9,6 +9,16 @@ resources:
   - hpa.yaml
   - gateway.yaml
   - servicemonitor.yaml
+  - slo-rules.yaml
+
+# The dashboard ships with the service it watches: Grafana's sidecar loads any ConfigMap
+# carrying the grafana_dashboard label, in any namespace, so changing the JSON in Git changes
+# the dashboard in Grafana. The name gets a content hash, so Argo CD prunes the old one.
+configMapGenerator:
+  - name: churn-api-dashboard
+    files: [dashboard.json]
+    options:
+      labels: {grafana_dashboard: "1"}
 images:
   - name: churn-api
     newName: ghcr.io/tariq-mehdawi/ai381-lab5

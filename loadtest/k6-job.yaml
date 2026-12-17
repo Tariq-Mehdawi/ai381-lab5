@@ -1,0 +1,42 @@
+# loadtest/k6-job.yaml — run the load test from inside the cluster.
+#
+# Applied by scripts/loadtest.sh, which first puts loadtest/k6.js into a ConfigMap. It is not part
+# of deploy/, because a load test is something you run, not something the cluster should keep
+# running. It lives in its own namespace so the restricted Pod Security rules on `churn` are not
+# the thing you end up debugging.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadtest
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6
+  namespace: loadtest
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: k6
+          image: grafana/k6:1.4.0
+          args: ["run", "--summary-trend-stats", "avg,p(95),p(99),max", "/scripts/k6.js"]
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+      volumes:
+        - name: scripts
+          configMap: {name: k6-script}
