@@ -12,7 +12,7 @@ python -m drift.drift_report
 
 | | |
 |---|---|
-| **Reference** | `data/churn_v1.csv` — the 1,000 rows the live model was trained on. |
+| **Reference** | `data/churn_v1.csv` — the 1,200-row training file (80% fits the model, 20% is the held-out test set). |
 | **Current** | 500 requests after a deliberate shift: tenure cut to 40%, monthly charges up 25% (plus noise), and 30% of contracts forced to month-to-month. Seed 7, so the report is reproducible. |
 
 The shift is not random noise. It is the shape of a plausible business event — **a campaign that

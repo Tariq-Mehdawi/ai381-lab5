@@ -7,8 +7,9 @@ one would break.
 
 **Why.** The deployment pipeline has no cluster credentials. `ci` builds and pushes an image;
 `gitops-bump` writes one line into `deploy/base/kustomization.yaml`. Argo CD, running *inside* the
-cluster, pulls that change. The blast radius of a leaked GitHub token is "someone can open a pull
-request", not "someone can `kubectl delete`". And because every release is a commit, "what is
+cluster, pulls that change. A leaked CI token gives nobody direct
+cluster access. It is not harmless, though: `gitops-bump` has `contents: write`, and whatever lands
+on `main` gets deployed, so an attacker could still ship a bad manifest, visibly, as a commit. And because every release is a commit, "what is
 running?" and "what changed?" have the same answer.
 
 **The trade-off.** It is slower and it has more moving parts. A `kubectl apply` is instant; this is
@@ -24,10 +25,10 @@ workflow listening for it.
 
 ## 2. The HPA and Argo CD both want to own `replicas`
 
-This was the one thing that genuinely broke while building the lab. The HPA scales the Deployment
-to 6; Argo CD compares the cluster with Git, sees `replicas: 2`, calls the app OutOfSync, and
-`selfHeal` scales it back to 2. Then the HPA scales up again. The two controllers fight, roughly
-every thirty seconds, forever.
+The configuration prevents this conflict from the first commit, so I did not see it happen here.
+Without that configuration, the HPA scales the Deployment to 6; Argo CD compares the cluster with Git, sees `replicas: 2`, calls the app OutOfSync, and
+`selfHeal` scales it back to 2. Then the HPA scales up again. The two controllers keep undoing
+each other.
 
 **The fix** is three lines in `deploy/argocd/application.yaml`: `ignoreDifferences` on
 `/spec/replicas`, plus `RespectIgnoreDifferences=true` in the sync options so the exclusion applies
@@ -40,9 +41,9 @@ own `replicas`, you get a loop. The same thing happens with cert-manager and TLS
 any mutating webhook that writes a field back into the object Argo CD is comparing.
 
 **The failure case the fix creates.** With `/spec/replicas` excluded, Git no longer describes the
-replica count at all. If someone runs `kubectl scale --replicas=0`, Argo CD will not heal it —
-within the HPA's `minReplicas: 2` it would, but a deliberate scale to zero by a human who then
-deletes the HPA is invisible to GitOps. That is exactly what `ChurnApiNoTraffic` is for.
+replica count at all. If someone runs `kubectl scale --replicas=0`, Argo CD will not heal it,
+and neither will the HPA: Kubernetes treats zero replicas as "autoscaling is switched off".
+`ChurnApiNoTraffic` is the alert that covers that case.
 
 ## 3. `maxUnavailable: 0` is what makes a bad rollout harmless
 
@@ -85,8 +86,8 @@ manifest. A dashboard edited in the Grafana UI is lost the next time the pod res
 can review it.
 
 **The trade-off.** Editing a dashboard now means a commit, a push and a sync, which is a miserable
-loop when you are still designing a panel. The practical answer is to build it in the UI, then
-export the JSON into Git once it is right — which is exactly how `dashboard.json` was produced.
+loop when you are still designing a panel. A practical answer is to design it in the UI, then
+export the JSON into Git once it is right.
 
 ## 6. What I would do next, in order
 

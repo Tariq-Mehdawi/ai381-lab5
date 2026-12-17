@@ -36,7 +36,9 @@ Two things are worth saying out loud about this picture:
 
 * **The arrow from CI goes to Git, not to the cluster.** CI has no cluster credentials at all. It
   builds an image and writes one line into `deploy/base/kustomization.yaml`. Argo CD, which lives
-  *inside* the cluster, pulls that change. A leaked CI token cannot touch the cluster.
+  *inside* the cluster, pulls that change. A leaked CI token
+  gives nobody `kubectl` access, but it can still push to `main`, and Argo CD deploys what is on
+  `main`. So write access to this repository has to be guarded like access to the cluster.
 * **`deploy/` is the whole truth.** The service, its autoscaler, its route, its alerts and even its
   Grafana dashboard are files in that folder. `kubectl get` should never tell you anything that
   `git show` would not.

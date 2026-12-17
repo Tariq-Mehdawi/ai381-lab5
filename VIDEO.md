@@ -88,8 +88,8 @@ Say, pointing at `deployment.yaml`:
 * **Security context.** Non-root as UID 10001, every capability dropped, read-only root
   filesystem, `seccompProfile: RuntimeDefault`. The namespace enforces Pod Security `restricted`,
   so a container that tried to run as root **would not be admitted at all**.
-* **`maxUnavailable: 0`.** "Keep this in mind for Checkpoint 2 — it is the reason the bad release
-  you are about to see never reached a user."
+* **`maxUnavailable: 0`.** "Keep this in mind for Checkpoint 2 — it is the reason the release
+  with the missing image never reached a user."
 
 ### Checkpoint 2 — CI → Argo CD, and the rollback (1:50–3:50) ← *the biggest section, 24 points*
 
@@ -100,8 +100,9 @@ test, build, smoke test, Trivy, push to GHCR), then the `gitops-bump` run, then 
 wrote — `deploy: churn-api <sha>`.
 
 > "CI never touches the cluster. It has no kubeconfig. All it does is build an image and write one
-> line into `kustomization.yaml`. Argo CD, inside the cluster, pulls that change. So a leaked CI
-> token can open a pull request — it cannot delete my cluster."
+> line into `kustomization.yaml`. Argo CD, inside the cluster, pulls that change. A leaked
+> CI token gives nobody kubectl access. It could still push to `main`, though, and Argo CD would
+> deploy that, so write access to the repo has to be protected."
 
 In Argo CD: the synced revision, and the tree.
 
@@ -186,7 +187,7 @@ Show one `runbook_url` annotation: "every alert says what to do about it."
 
 Open `reports/drift_report.html`, scroll to the drift table, then `reports/DRIFT.md`:
 
-> "Reference is the thousand rows the model was trained on. Current is five hundred requests after
+> "Reference is the twelve-hundred-row training file. Current is five hundred requests after
 > a deliberate shift — shorter tenures, higher prices, more month-to-month contracts, the shape of
 > a marketing campaign. Four of six columns drifted. The two that did not are the point: nothing
 > touched `support_calls` or `internet_service` and the test correctly says so.
@@ -204,7 +205,7 @@ Then `COST.md`:
 > balancer, public IP. Free tier and burstable nodes bring it to $122. The same service on
 > Container Apps, scaled to zero, is **zero** at this traffic, because it fits in the free grant.
 >
-> What surprised me is that AKS never actually undercuts it. At the load I tested — 273 requests a
+> AKS only catches up when the cluster is busy. At the load I tested — 273 requests a
 > second, about three vCPUs — the two come out within three percent of each other, $274 against
 > $283. Below that, Container Apps is dramatically cheaper, because AKS charges you the first
 > $274 whether you use it or not.
@@ -220,9 +221,9 @@ Then `COST.md`:
 
 Camera on you. Pick **two** of these — do not list all of them:
 
-> "The thing that actually broke while I built this was the HPA and Argo CD fighting over
-> `replicas`. The HPA scaled to six, Argo CD saw `replicas: 2` in Git, called it OutOfSync and
-> self-healed it back to two — every thirty seconds, forever. The fix is `ignoreDifferences` on
+> "One failure this setup has to prevent is the HPA and Argo CD fighting over `replicas`. The HPA
+> scales to six, Argo CD sees `replicas: 2` in Git, calls it OutOfSync and heals it back to two,
+> and they keep undoing each other. The fix is `ignoreDifferences` on
 > `/spec/replicas`, but the lesson is general: **two controllers, one field.** A field has exactly
 > one owner. Git owns the shape of the Deployment, the HPA owns how many copies exist.
 >

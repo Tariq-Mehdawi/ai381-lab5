@@ -119,9 +119,9 @@ what turns a stuck rollout into a *failed* rollout, which is what makes Argo CD 
 of spinning on Progressing forever.
 
 **Measured, 17 December 2026.** One pod in `ImagePullBackOff` for 3m26s. All six healthy replicas
-stayed `Ready` the whole time, `/health` kept answering `37ea443` — **the good build — on every
-single request**, and Argo CD went `Progressing` → `Degraded` 2m28s after the commit. Zero user
-impact from a release that was completely broken.
+stayed `Ready` the whole time, `/health` kept answering `37ea443` — **the good build — on all ten
+checks, one every 20 seconds**, and Argo CD went `Progressing` → `Degraded` 2m28s after the commit. No user
+impact was observed from a release that was completely broken.
 
 Undo it:
 

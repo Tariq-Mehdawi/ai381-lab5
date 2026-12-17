@@ -1,7 +1,7 @@
 # COST.md — what this deployment would cost per month on Azure
 
 Region **East US**, pay-as-you-go list prices in USD (Azure Retail Prices API / Azure pricing
-calculator, checked December 2026), **730 hours per month**. No reservations, no savings plans, no
+calculator, December 2026), **730 hours per month**. No reservations, no savings plans, no
 student credits. Every line below is a published list price times a quantity, so the arithmetic can
 be checked.
 
@@ -82,7 +82,8 @@ platforms at that load, the answer is a tie — $274.58 against $282.72, a diffe
 well inside the error bars of any capacity estimate.
 
 So the usual story — "serverless is cheap when small, a cluster is cheap when big" — is only half
-right here. On list prices, **Container Apps is cheaper or equal at every size I checked**:
+right here. On list prices, **Container Apps is cheaper on compute at every size below**. Request charges
+are extra, and they are what tips the busy case above slightly towards AKS:
 
 | Steady work | AKS | Container Apps (compute only) |
 |---|---:|---:|
@@ -124,9 +125,9 @@ scales to zero, the free grant covers a student-sized workload entirely, and the
 patch. Paying $200–275 a month to keep four vCPUs idle so that a model answering in 5 ms has
 somewhere to live is not a defensible bill.
 
-**AKS earns its fixed cost once there is more than one service, or once you can commit.** Working
-the numbers through surprised me: at list prices AKS never actually undercuts Container Apps for a
-single API, not even at the load this repo was tested at. Its case is not unit price. It is that
+**AKS earns its fixed cost once there is more than one service, or once you can commit.** At list
+prices, AKS only just undercuts Container Apps for a single API at the load this repo was tested at
+(by 3%), and costs far more below it. Its case is not unit price. It is that
 the $274.58 buys a *platform* — Argo CD, the Gateway API, HPAs, Prometheus, namespaces — which the
 fifth service uses for free, that reservations knock 35–40% off the part Container Apps cannot
 discount, and that the control it gives you (custom autoscaling, sidecars, network policy, your own
