@@ -8,7 +8,7 @@ minutes to notice a commit and a failed rollout takes two minutes to be declared
 wait for either on camera. Prepare the slow parts first, and narrate what is already on screen.
 
 ---
-
+I used the Lab 5 starter service as my base, because it already had the tested Lab 3 service
 ## Before you press record
 
 ```bash
