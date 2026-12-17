@@ -256,4 +256,5 @@ work** as well.
 | Grafana panels empty | The soak job finished. `./scripts/loadtest.sh --soak 10m` and keep talking. |
 | A port-forward died | `./scripts/port-forward.sh` again in another pane. |
 | The alert will not fire | It needs two minutes above the threshold **and** steady traffic. Check the soak job is running. |
+| The k6 Job says `Failed` | Expected during the drill: its thresholds are the SLO, so failing calls make it exit non-zero. Say so — it is a nice detail. |
 | You run over 8 minutes | Cut Checkpoint 2(d) and the second half of Checkpoint 5. Never cut Checkpoint 6 — it is 20 points. |

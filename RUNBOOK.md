@@ -138,7 +138,7 @@ sed -i 's/value: "0"}/value: "0.25"}/' deploy/base/deployment.yaml   # FAULT_INJ
 git commit -am "bad release: 25% of predictions fail" && git push
 ```
 
-While it rolls out, keep load on it (`./scripts/loadtest.sh` in another pane) and watch:
+While it rolls out, keep load on it (`./scripts/loadtest.sh --soak 15m` in another pane) and watch:
 
 | Where | What you see |
 |---|---|
@@ -175,6 +175,10 @@ Two numbers worth noticing. The alert took **3m45s** from bad push to firing —
 not paging on every blip. And recovery of the *signal* lagged recovery of the *service* by four
 minutes, because a 5-minute rate has to forget the bad data. During an incident, watch the pods,
 not the graph.
+
+> **The k6 Job will finish `Failed`, and that is correct.** Its thresholds are the SLO
+> (`http_req_failed: rate<0.01`), so a quarter of calls failing makes k6 exit non-zero. The load
+> generator is agreeing with the alert, not breaking.
 
 > The fault injection is deliberate and inert by default: `FAULT_INJECTION_RATE` is `"0"` in
 > `deploy/base/deployment.yaml` and the code path is dead unless a manifest sets it. It exists so
