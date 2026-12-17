@@ -204,10 +204,15 @@ Then `COST.md`:
 > balancer, public IP. Free tier and burstable nodes bring it to $122. The same service on
 > Container Apps, scaled to zero, is **zero** at this traffic, because it fits in the free grant.
 >
-> Container Apps is about twenty times cheaper when traffic is small and five times more expensive
-> per request once it never idles — they cross at roughly four always-on vCPUs. But the cost
-> neither price list shows is people: AKS needs someone to upgrade and watch it, and here that is
-> one student. That is the real reason Container Apps wins for this service."
+> What surprised me is that AKS never actually undercuts it. At the load I tested — 273 requests a
+> second, about three vCPUs — the two come out within three percent of each other, $274 against
+> $283. Below that, Container Apps is dramatically cheaper, because AKS charges you the first
+> $274 whether you use it or not.
+>
+> So the case for AKS is not unit price. It is that the $274 buys a *platform* — Argo CD, the
+> Gateway API, Prometheus — and the fifth service to land on it is nearly free. Plus the cost
+> neither price list shows: AKS needs someone to upgrade it and watch it, and here that is one
+> student."
 
 ### Checkpoint 6 — reflection (7:00–7:50)
 

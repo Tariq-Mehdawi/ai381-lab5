@@ -71,27 +71,51 @@ management charge of $0.10/hour, i.e. **$73/month**, which quietly erases the wh
 | Scenario | Platform | Monthly | Requests | Per million predictions |
 |---|---|---:|---:|---:|
 | Student / demo traffic | Container Apps | $0.00 | 1 M | **$0.00** |
-| Small production service | Container Apps | $34.42 | 3 M | **$11.47** |
-| Small production service | AKS (free tier, B2s) | $122.16 | 3 M | **$40.72** |
-| Busy service, ~50 req/s sustained | AKS (standard) | $274.58 | 131 M | **$2.09** |
+| Small production service | Container Apps, 1 replica always on | $34.42 | 3 M | **$11.47** |
+| Small production service | AKS (free tier, B2s nodes) | $122.16 | 3 M | **$40.72** |
+| Busy: 273 req/s, the load this repo was tested at | AKS (standard, 2 nodes) | $274.58 | 131 M | **$2.10** |
+| Busy: 273 req/s, ≈ 3 vCPU of replicas | Container Apps | $282.72 | 131 M | **$2.16** |
 
-Scale-to-zero is roughly 20× cheaper when traffic is small, and about 5× more expensive per request
-once the service never idles. The crossover is near **4 vCPU of steady compute**: eight always-on
-Container Apps replicas cost about the same as the two-node AKS cluster that could run them, and
-after that AKS keeps getting cheaper per request while Container Apps bills linearly forever.
+The last two lines are the interesting ones. The load test in this repository drove **273 requests
+a second** and the HPA settled at six pods, about **3 vCPU** of real work. Priced on both
+platforms at that load, the answer is a tie — $274.58 against $282.72, a difference of 3%, which is
+well inside the error bars of any capacity estimate.
+
+So the usual story — "serverless is cheap when small, a cluster is cheap when big" — is only half
+right here. On list prices, **Container Apps is cheaper or equal at every size I checked**:
+
+| Steady work | AKS | Container Apps (compute only) |
+|---|---:|---:|
+| 0.5 vCPU | $274.58 | $34.02 |
+| 1 vCPU | $274.58 | $73.44 |
+| 2 vCPU | $274.58 | $152.28 |
+| 3 vCPU | $274.58 | $231.12 |
+| 4 vCPU | $364.37 *(3 nodes)* | $309.96 |
+| 8 vCPU | $633.74 *(6 nodes)* | $625.32 |
 
 ```mermaid
 xychart-beta
-    title "Monthly cost against steady load"
-    x-axis "always-on vCPUs of work" [0.5, 1, 2, 4, 8]
-    y-axis "USD per month" 0 --> 600
-    line "AKS (standard, 2 x D2s v5)" [275, 275, 275, 275, 550]
-    line "Container Apps (consumption)" [35, 70, 140, 280, 560]
+    title "Monthly cost against steady load (list prices, compute only)"
+    x-axis "always-on vCPUs of work" [0.5, 1, 2, 3, 4, 8]
+    y-axis "USD per month" 0 --> 700
+    line "AKS (D2s v5 nodes, pay-as-you-go)" [275, 275, 275, 275, 364, 634]
+    line "Container Apps (consumption)" [34, 73, 152, 231, 310, 625]
 ```
 
-AKS is a flat line until the cluster runs out of room and you buy another node. Container Apps is a
-straight line from the origin. Flat beats linear eventually; the only question is where your
-traffic sits.
+AKS is a staircase — flat until the cluster runs out of room, then a step for each new node — and
+the first step starts at $274.58 whether you use it or not. Container Apps is a straight line from
+the origin. The two only converge once the cluster is genuinely full.
+
+Three things would change that picture, and they are the real argument for AKS:
+
+* **Reservations.** A one-year reserved instance takes roughly 35–40% off the node price; three
+  years takes more. That alone moves the two D2s v5 nodes from $140.16 to around $88, and the
+  whole cluster to about **$223**. Container Apps consumption has no equivalent discount.
+* **Spot nodes** for anything interruptible, at up to ~80% off.
+* **More than one service.** Everything above prices *this* API. The $274.58 actually buys a
+  platform — Argo CD, the Gateway API, HPAs, Prometheus, namespaces — and the fifth service to
+  land on it adds only its own CPU. That is where the staircase wins: it is flat while the
+  straight line keeps climbing.
 
 ## What I would actually choose
 
@@ -100,11 +124,14 @@ scales to zero, the free grant covers a student-sized workload entirely, and the
 patch. Paying $200–275 a month to keep four vCPUs idle so that a model answering in 5 ms has
 somewhere to live is not a defensible bill.
 
-**AKS earns its fixed cost once there is more than one service.** The $274.58 is not really the
-price of this API — it is the price of a *platform*: Argo CD, the Gateway API, HPAs, Prometheus and
-the namespace model, all of which the fifth service uses for free. Spread over a team's worth of
-workloads the per-service cost collapses, and the control you get (custom autoscaling, sidecars,
-network policy, your own Prometheus retention) is not available on Container Apps at any price.
+**AKS earns its fixed cost once there is more than one service, or once you can commit.** Working
+the numbers through surprised me: at list prices AKS never actually undercuts Container Apps for a
+single API, not even at the load this repo was tested at. Its case is not unit price. It is that
+the $274.58 buys a *platform* — Argo CD, the Gateway API, HPAs, Prometheus, namespaces — which the
+fifth service uses for free, that reservations knock 35–40% off the part Container Apps cannot
+discount, and that the control it gives you (custom autoscaling, sidecars, network policy, your own
+retention) is not available on Container Apps at any price. If I were running one service and
+could not commit to a year, choosing AKS on cost grounds would be a mistake.
 
 **The cost that is missing from both tables is people.** AKS needs someone to run cluster upgrades,
 watch node pressure, patch the monitoring stack and understand why a pod is Pending. Call it a few
