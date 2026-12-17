@@ -1,0 +1,25 @@
+# deploy/argocd/application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: churn-api
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Tariq-Mehdawi/ai381-lab5.git
+    targetRevision: main
+    path: deploy/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: churn
+  # The HPA changes spec.replicas (2 -> 6) under load. Without this, Argo CD sees 6 != 2 in Git,
+  # calls the app OutOfSync, and selfHeal scales it back to 2: Argo CD and the HPA fight.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: churn-api
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: ["CreateNamespace=true", "RespectIgnoreDifferences=true"]

@@ -1,0 +1,30 @@
+# deploy/platform/gatewayclass.yaml (apply once per cluster)
+#
+# minikube has no cloud load balancer, so a LoadBalancer Service never gets an address.
+# Envoy Gateway then reports the Gateway as "not Programmed" and Argo CD shows the app as
+# Progressing forever. The EnvoyProxy below tells Envoy Gateway to use a ClusterIP Service
+# instead, so the Gateway gets an address and turns Healthy. On AKS you would drop it and
+# keep the default LoadBalancer.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: minikube
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: minikube
+    namespace: envoy-gateway-system

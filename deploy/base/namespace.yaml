@@ -1,0 +1,7 @@
+# deploy/base/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: churn
+  labels:
+    pod-security.kubernetes.io/enforce: restricted   # the cluster refuses pods that run as root

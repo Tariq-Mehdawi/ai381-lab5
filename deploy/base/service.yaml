@@ -1,0 +1,10 @@
+# deploy/base/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: churn-api
+  labels: {app: churn-api}
+spec:
+  selector: {app: churn-api}
+  ports:
+    - {name: http, port: 80, targetPort: http}

@@ -1,0 +1,28 @@
+# Lab 5: after ci publishes a new image on main, write its tag into deploy/base/kustomization.yaml
+# as one commit. Argo CD sees that commit and rolls the new image out. A release is a commit.
+name: gitops-bump
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  bump:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ secrets.GITOPS_TOKEN || github.token }}
+      - name: Point deploy/ at the new image
+        run: |
+          SHA="${{ github.event.workflow_run.head_sha }}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          sed -i -E "s#^(\s*newName:).*#\1 ${IMAGE}#; s#^(\s*newTag:).*#\1 ${SHA::7}#" deploy/base/kustomization.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: churn-api ${SHA::7}" || echo "nothing to change"
+          git push

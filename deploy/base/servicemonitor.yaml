@@ -1,0 +1,11 @@
+# deploy/base/servicemonitor.yaml (tells Prometheus to scrape /metrics)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: churn-api
+  labels: {release: monitoring}
+spec:
+  selector:
+    matchLabels: {app: churn-api}
+  endpoints:
+    - {port: http, path: /metrics, interval: 15s}
