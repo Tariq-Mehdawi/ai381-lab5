@@ -118,6 +118,11 @@ until a new one is Ready, and the new one never becomes Ready. `progressDeadline
 what turns a stuck rollout into a *failed* rollout, which is what makes Argo CD say Degraded instead
 of spinning on Progressing forever.
 
+**Measured, 17 December 2026.** One pod in `ImagePullBackOff` for 3m26s. All six healthy replicas
+stayed `Ready` the whole time, `/health` kept answering `37ea443` — **the good build — on every
+single request**, and Argo CD went `Progressing` → `Degraded` 2m28s after the commit. Zero user
+impact from a release that was completely broken.
+
 Undo it:
 
 ```bash
@@ -151,6 +156,25 @@ git revert --no-edit HEAD && git push
 
 Argo CD syncs, the pods roll back to `FAULT_INJECTION_RATE=0`, the error rate returns to zero and
 the alert resolves. The budget panel climbs back as the bad minutes age out of the one-hour window.
+
+**Measured, 17 December 2026**, with `./scripts/loadtest.sh --soak` running throughout:
+
+| Time | What happened |
+|---|---|
+| 23:43:13 | bad release pushed, Argo CD refreshed |
+| 23:44:18 | `churn:availability:ratio5m` starts falling (0.990) |
+| 23:44:58 | `ChurnApiErrorBudgetBurn` → **Pending** |
+| 23:46:58 | → **Firing** (after its `for: 2m`), reaches Alertmanager as *"churn-api is burning its error budget (75.33% of calls succeeding)"* |
+| 23:49:28 | availability bottoms out at **0.753** — exactly the injected 25% — error budget at **−10.7×** |
+| 23:49:37 | `git revert` pushed |
+| 23:50:42 | rolled-back pods Ready; `/health` reports `fault_injection_rate: 0.0` |
+| 23:55:01 | alert **resolved** (the 5-minute window has cleared the bad data) |
+
+Two numbers worth noticing. The alert took **3m45s** from bad push to firing — that is the
+`for: 2m` plus the time the 5-minute rate window needed to drop below 0.98, and it is the price of
+not paging on every blip. And recovery of the *signal* lagged recovery of the *service* by four
+minutes, because a 5-minute rate has to forget the bad data. During an incident, watch the pods,
+not the graph.
 
 > The fault injection is deliberate and inert by default: `FAULT_INJECTION_RATE` is `"0"` in
 > `deploy/base/deployment.yaml` and the code path is dead unless a manifest sets it. It exists so

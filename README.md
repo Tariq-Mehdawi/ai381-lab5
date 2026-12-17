@@ -56,6 +56,7 @@ Two things are worth saying out loud about this picture:
 | `src/`, `tests/` | The FastAPI service, the model training and the tests (12, all green in CI). |
 | `scripts/` | `cluster-up.sh`, `port-forward.sh`, `loadtest.sh`. |
 | [`SLO.md`](SLO.md) · [`RUNBOOK.md`](RUNBOOK.md) · [`COST.md`](COST.md) · [`REFLECTION.md`](REFLECTION.md) | The written deliverables. |
+| [`VIDEO.md`](VIDEO.md) | The recording plan for the lab video. |
 
 ## Build it from nothing
 
@@ -102,6 +103,14 @@ Watch it on the dashboard **Churn API · Lab 5** in Grafana, or in the terminal:
 kubectl get hpa churn-api -n churn -w
 kubectl get application churn-api -n argocd -w
 ```
+
+Measured on 17 December 2026: **57,357 requests at 273 req/s, 0 failures, p95 224 ms** against a
+300 ms objective, with the HPA taking the deployment from 2 pods to 6 and back.
+
+Then break it on purpose. [RUNBOOK.md](RUNBOOK.md#the-incident-drill) has two drills — a release
+that cannot start (users never see it) and a release that starts fine and fails a quarter of
+requests (the SLO catches it, `git revert` fixes it). Both have been run; both timelines are
+recorded there.
 
 ## Local development
 

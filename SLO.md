@@ -55,7 +55,12 @@ An SLO nobody has ever seen fire is a guess. This one was fired on purpose:
    `ChurnApiErrorBudgetBurn` goes **Pending** then **Firing** in Alertmanager.
 4. `git revert` on that commit; Argo CD syncs the old setting back and the budget stops burning.
 
-The drill is written up step by step in [RUNBOOK.md](RUNBOOK.md#the-incident-drill).
+It behaved as designed: availability bottomed out at **0.753** — exactly the injected rate — the
+alert fired **3m45s** after the bad push, and resolved 5m24s after the revert. The full timeline,
+with the two lessons it taught, is in [RUNBOOK.md](RUNBOOK.md#the-incident-drill).
+
+A normal load test for comparison: 57,357 requests at 273 req/s through the Gateway, **0 failures**,
+p95 **224 ms** against the 300 ms objective, while the HPA went from 2 pods to 6.
 
 ## What I would do differently with more traffic
 
