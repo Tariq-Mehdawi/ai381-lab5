@@ -12,4 +12,4 @@ resources:
 images:
   - name: churn-api
     newName: ghcr.io/tariq-mehdawi/ai381-lab5
-    newTag: c884b1c
+    newTag: df98ee5
