@@ -8,6 +8,7 @@ artifacts/*
 !artifacts/.gitkeep
 reports/*
 !reports/drift_report.html
+!reports/drift_summary.json
 mlflow.db
 mlruns/
 mlartifacts/

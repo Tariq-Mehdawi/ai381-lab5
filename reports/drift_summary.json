@@ -1,0 +1,55 @@
+{
+  "reference": {
+    "file": "data/churn_v1.csv",
+    "rows": 1200
+  },
+  "current": {
+    "description": "500 requests after a shift to newer, pricier, month-to-month customers",
+    "rows": 500,
+    "seed": 7
+  },
+  "mean_prediction": {
+    "reference": 0.2955,
+    "current": 0.5431
+  },
+  "columns": {
+    "tenure_months": {
+      "method": "Wasserstein distance (normed)",
+      "score": 1.0094,
+      "threshold": 0.1,
+      "drifted": true
+    },
+    "monthly_charges": {
+      "method": "Wasserstein distance (normed)",
+      "score": 0.6107,
+      "threshold": 0.1,
+      "drifted": true
+    },
+    "churn_probability": {
+      "method": "Wasserstein distance (normed)",
+      "score": 1.1203,
+      "threshold": 0.1,
+      "drifted": true
+    },
+    "support_calls": {
+      "method": "Jensen-Shannon distance",
+      "score": 0.0478,
+      "threshold": 0.1,
+      "drifted": false
+    },
+    "contract": {
+      "method": "Jensen-Shannon distance",
+      "score": 0.1272,
+      "threshold": 0.1,
+      "drifted": true
+    },
+    "internet_service": {
+      "method": "Jensen-Shannon distance",
+      "score": 0.003,
+      "threshold": 0.1,
+      "drifted": false
+    }
+  },
+  "drifted_columns": 4,
+  "drifted_share": 0.667
+}
