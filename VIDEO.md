@@ -1,7 +1,7 @@
 # Video plan — Lab 5
 
 One take, 5–8 minutes, face on camera, screen showing code and terminal, terminal font ≥ 14 pt.
-File name: `<StudentID>_Tariq_Mehdawi_Lab5.mp4`.
+File name: `179498_Tariq_Mehdawi_Lab5.mp4`.
 
 The hard part of this video is not the demo, it is the **clock**. Argo CD takes about three
 minutes to notice a commit and a failed rollout takes two minutes to be declared failed. Do not
@@ -57,11 +57,11 @@ Terminal font: `Ctrl +` a few times. Check `kubectl get pods -n churn` is readab
 Start on **elearn.just.edu.jo → Profile**, name and student ID visible, hold **5 seconds**. Then
 camera on you:
 
-> "Checkpoint 0. My name is Tariq Mehdawi, student ID *(say it)*, this is Lab 5, Kubernetes, and
-> today is *(the date)*."
+> "Checkpoint 0. My name is Tariq Mehdawi, student ID one-seven-nine-four-nine-eight, this is
+> Lab 5, Kubernetes, and today is *(the date)*."
 
 ```bash
-echo "AI381 <StudentID> $(date)"
+echo "AI381 179498 $(date)"
 ```
 
 ### Checkpoint 1 — manifests and healthy pods (0:40–1:50)
@@ -245,7 +245,7 @@ kubectl delete job k6 -n loadtest        # stop the soak
 ```
 
 Check the file: MP4, 720p or better, 5–8 minutes, your face and voice throughout, named
-`<StudentID>_Tariq_Mehdawi_Lab5.mp4`. Turn in on Teams, and paste the repository link in **Add
+`179498_Tariq_Mehdawi_Lab5.mp4`. Turn in on Teams, and paste the repository link in **Add
 work** as well.
 
 ## If something goes wrong on camera
