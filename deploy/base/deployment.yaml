@@ -30,7 +30,7 @@ spec:
             # Fault injection, off in every normal release. The incident drill in RUNBOOK.md
             # raises it to 0.25 in one commit so the availability SLO burns and the alert fires,
             # then reverts that commit. Nothing else in the service reads it.
-            - {name: FAULT_INJECTION_RATE, value: "0.25"}
+            - {name: FAULT_INJECTION_RATE, value: "0"}
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: 500m, memory: 512Mi}
