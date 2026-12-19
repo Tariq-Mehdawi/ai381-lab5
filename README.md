@@ -54,7 +54,7 @@ Two things are worth saying out loud about this picture:
 | `deploy/base/slo-rules.yaml` | **SLO deliverable** as Prometheus rules. The prose version is [SLO.md](SLO.md). |
 | `monitoring/values.yaml` | Helm values for kube-prometheus-stack, sized for a laptop. |
 | `loadtest/` | The k6 script and the Job that runs it inside the cluster. |
-| `drift/`, `reports/` | The Evidently drift job and its report — see [reports/DRIFT.md](reports/DRIFT.md). |
+| `drift/`, `reports/` | The Evidently drift job and its report. **Drift report deliverable:** [`reports/drift_report.html`](reports/drift_report.html), explained in [reports/DRIFT.md](reports/DRIFT.md). |
 | `src/`, `tests/` | The FastAPI service, the model training and the tests (12, all green in CI). |
 | `scripts/` | `cluster-up.sh`, `port-forward.sh`, `loadtest.sh`. |
 | [`SLO.md`](SLO.md) · [`RUNBOOK.md`](RUNBOOK.md) · [`COST.md`](COST.md) · [`REFLECTION.md`](REFLECTION.md) | The written deliverables. |
