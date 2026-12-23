@@ -140,3 +140,39 @@ hours a month; at any realistic hourly rate that is larger than the $274.58 infr
 Container Apps hands that work to Azure and charges for it in the per-request price. **The reason
 Container Apps wins here is not that it is cheaper per vCPU — it is not — but that one student is
 the entire operations team.**
+
+---
+
+# Lab 6 — what the language model costs
+
+Everything above prices the churn API. This part prices the LLM behind the RAG agent. The two runs are
+different on purpose: the laptop row is the model I develop with, and the cloud-size row is the image
+GitHub Actions builds (`llm/Dockerfile`), limited to the size I would rent.
+
+**Cost per million tokens = price per hour ÷ (tokens per second × 3600) × 1,000,000**
+
+The price is **$0.216 per hour** for Azure Container Apps at 2 vCPU and 4 GiB while running, from the
+same rates as the table above: 2 × $0.000024 × 3600 = $0.1728 for CPU, plus 4 × $0.000003 × 3600 =
+$0.0432 for memory. The monthly free grant is not subtracted.
+
+<!-- LAB6-BENCH:START -->
+| Where | Concurrency | TTFT median (s) | TTFT worst (s) | Tokens/s | $ per 1M tokens |
+|---|---:|---:|---:|---:|---:|
+| Laptop | 1 and 4 | not measured yet | | | |
+| Cloud size, `qwen2.5:3b`, 2 vCPU / 4 GiB | 1 and 4 | not measured yet | | | |
+
+**Cold start at the cloud size:** not measured yet.
+<!-- LAB6-BENCH:END -->
+
+**Cold start.** Scale to zero costs nothing while idle, but the first request then waits for the whole
+cold start. The time above was measured with the image already on the laptop. A cloud node that has to
+download the image first would take longer.
+
+**When a hosted API is cheaper.** Qwen3 4B Instruct is listed at **$0.20 per million tokens** on Fireworks
+(pricepertoken.com, December 2026), and it is billed per token, so idle time is free. To match that at
+$0.216 per hour, this server would have to produce **300 tokens per second, every second it is billed**
+(0.216 ÷ 0.20 × 1,000,000 ÷ 3600). Below that speed the hosted API is cheaper. My own server makes sense when the data must not leave our network, or when a GPU stays
+busy enough to pass the break-even speed.
+
+The comparison is slightly unfair to my server: the benchmark counts only generated tokens, while a
+hosted API also bills the prompt, and a RAG prompt is long because it carries the documents.
