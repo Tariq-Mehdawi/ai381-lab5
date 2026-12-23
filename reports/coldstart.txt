@@ -1,0 +1,1 @@
+server up: 22 s, first answer: 63 s
