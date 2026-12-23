@@ -18,3 +18,10 @@ infra/*.tfstate*
 infra/backend.hcl
 infra/terraform.tfvars
 infra/tfplan
+
+# Lab 6
+llm/.env
+!reports/llm_eval.json
+!reports/bench_laptop.md
+!reports/bench_cloud.md
+!reports/coldstart.txt

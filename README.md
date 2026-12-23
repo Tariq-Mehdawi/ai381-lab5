@@ -122,3 +122,43 @@ pip install -r requirements-dev.txt -r requirements-mlops.txt
 python -m src.train.train && pytest -q      # 12 tests
 python -m drift.drift_report                # writes reports/drift_report.html
 ```
+
+---
+
+# Lab 6 — an LLM service on top of the churn API
+
+A small language model, served and measured like any other service. A RAG agent answers questions about a
+fictional telecom from seven short documents, in English and Arabic, and calls this repository's churn API
+when it is asked whether a customer will leave.
+
+**Built on:** the Lab 6 starter (gateway, agent, benchmark, evaluation script and basic guardrails), merged
+into my Lab 5 repository. **My work:** the golden set, five injection patterns and their tests, the CI
+threshold, the dashboard panels, the cost analysis and the two helper scripts.
+
+```mermaid
+flowchart LR
+    q["question"] --> g["guardrails"]
+    g -- "refused" --> r["refusal, the model is never called"]
+    g -- "ok" --> ret["retrieve 2 documents"] --> llm["LLM"]
+    llm -- "tool call" --> api["churn API /predict<br/>on minikube"] --> llm
+    llm --> a["answer + source"]
+    llm -.- gw["gateway :8001<br/>tokens, latency"] -.-> prom["Prometheus → Grafana"]
+    ret & llm & api -.-> ml["MLflow trace"]
+```
+
+| Deliverable | Where |
+|---|---|
+| Benchmark, laptop against the cloud size | [COST.md](COST.md), raw output in `reports/bench_*.md` |
+| LLM image workflow | `.github/workflows/llm-image.yml` (Option B: run on the laptop at 2 vCPU / 4 GiB) |
+| Golden set: 24 questions, 6 in Arabic | `llm/eval/golden.jsonl` |
+| Evaluation report and CI gate | `reports/llm_eval.json`, `.github/workflows/llm-eval.yml` |
+| Guardrails and tests | `llm/guardrails.py`, `llm/tests/test_guardrails.py` |
+| Token and latency panels | `deploy/base/dashboard.json`, scraped with `monitoring/values-llm.yaml` |
+
+```bash
+python -m llm.choose_model        # picks the model for this laptop and prints the start command
+python -m llm.agent "How much does the Fiber 100 plan cost per month?"
+python -m llm.eval.run_eval       # exit code 1 below the threshold
+./scripts/cloud-size.sh <sha>     # cold start and benchmark at the size we would rent
+python scripts/fill_cost.py       # copies the measured tables into COST.md
+```
