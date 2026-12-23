@@ -158,10 +158,14 @@ $0.0432 for memory. The monthly free grant is not subtracted.
 <!-- LAB6-BENCH:START -->
 | Where | Concurrency | TTFT median (s) | TTFT worst (s) | Tokens/s | $ per 1M tokens |
 |---|---:|---:|---:|---:|---:|
-| Laptop | 1 and 4 | not measured yet | | | |
-| Cloud size, `qwen2.5:3b`, 2 vCPU / 4 GiB | 1 and 4 | not measured yet | | | |
+| Laptop, `qwen3:4b-instruct` on NVIDIA GPU | 1 | 0.02 | 0.04 | 83.3 | electricity only |
+| Laptop, `qwen3:4b-instruct` on NVIDIA GPU | 4 | 0.08 | 0.10 | 234.1 | electricity only |
+| Cloud size, `qwen2.5:3b`, 2 vCPU / 4 GiB | 1 | 0.38 | 0.50 | 2.8 | 21.78 |
+| Cloud size, `qwen2.5:3b`, 2 vCPU / 4 GiB | 4 | 44.16 | 46.19 | 4.5 | 13.33 |
 
-**Cold start at the cloud size:** not measured yet.
+**Cold start at the cloud size:** server up: 22 s, first answer: 63 s.
+
+**Against a hosted API:** at concurrency 4 the server makes 4.5 tokens/s, so a million tokens cost $13.33. A hosted API charges $0.20, so my server costs 66.7 times as much.
 <!-- LAB6-BENCH:END -->
 
 **Cold start.** Scale to zero costs nothing while idle, but the first request then waits for the whole
