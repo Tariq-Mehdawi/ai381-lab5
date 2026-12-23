@@ -22,4 +22,4 @@ configMapGenerator:
 images:
   - name: churn-api
     newName: ghcr.io/tariq-mehdawi/ai381-lab5
-    newTag: af639b3
+    newTag: 531ece0
